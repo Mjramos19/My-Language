@@ -29,3 +29,11 @@ class ASTPrinter:
         #Grouping(literal(5)) - (group 5)
         elif isinstance(exp, Grouping):
             return f"(group {self.print(exp.expression)})"
+
+        #Variable
+        elif isinstance(exp, Variable):
+            return exp.name.lexeme
+
+        #Assign
+        elif isinstance(exp, Assign):
+            return f"(= {exp.name.lexeme} {self.print(exp.value)})"

@@ -58,11 +58,23 @@ class Parser:
         return statements
 
 
-    
     def expression(self):
-        return self.equality()
+        return self.assignment()
 
+    #assignment comes after the operators on either side
+    def assignment(self):
+        expr = self.equality()
+        if not self.find_match("EQUAL"):
+            return expr
 
+        equals = self.tokens[self.current - 1]
+        if not isinstance(expr, Variable):
+            raise SyntaxError(f"Invalid assignment target on line {equals.line}")
+
+        #parses the right side recursively
+        return Assign(expr.name, self.assignment())
+
+    
     #Parses the equality expressions that use == or != 
     def equality(self):
         #parses left side
@@ -143,6 +155,10 @@ class Parser:
         if self.find_match("NUMBER", "STRING"):
             return Literal(self.tokens[self.current-1].literal)
 
+        #if identifier, read a variable
+        if self.find_match("IDENTIFIER"):
+            return Variable(self.tokens[self.current - 1])
+
         #if true, make literal true node
         if self.find_match("TRUE"):
             return Literal(True)
@@ -171,13 +187,59 @@ class Parser:
     
     #determines which type of statement to parse
     def statement(self):
+        #if var, var statement
+        if self.find_match("VAR"):
+            return self.var_declaration()
 
+        #if left_brace, block statement
+        if self.find_match("LEFT_BRACE"):
+            return self.block(self.tokens[self.current - 1])
+
+        if self.find_match("RIGHT_BRACE"):
+            brace = self.tokens[self.current - 1]
+            raise SyntaxError(f"Unmatched '}}' on line {brace.line}")
+        
         #print statement
         if self.find_match("PRINT"):
             return self.print_statement()
 
         #otherwise it is an expression statement
         return self.expression_statement()
+
+
+    #---start of AI code---
+    #parses var name, with an optional initializer
+    def var_declaration(self):
+        if not self.find_match("IDENTIFIER"):
+            raise SyntaxError(f"Expected variable name on line {self.peek_current().line}")
+
+        name = self.tokens[self.current - 1]
+        initializer = Literal(None)
+        if self.find_match("EQUAL"):
+            initializer = self.expression()
+
+        if not self.find_match("SEMICOLON"):
+            raise SyntaxError(f"Expected ';' after variable declaration on line {self.peek_current().line}")
+
+        return VarStmt(name, initializer)
+
+
+    #reads statements until the matching closing brace
+    def block(self, opening_brace):
+        statements = []
+        while not self.check_for_token("RIGHT_BRACE"):
+            if self.at_the_end():
+                raise SyntaxError(f"Expected '}}' to close block opened on line {opening_brace.line}")
+
+            try:
+                statements.append(self.statement())
+            except SyntaxError as e:
+                print(f"Syntax Error: {e}")
+                self.synchronize(in_block=True)
+
+        self.move_up()
+        return BlockStmt(statements)
+    #---end of AI code---
 
 
     #parses a print statement
@@ -201,16 +263,16 @@ class Parser:
 
 
     #skips tokens until the parser reaches the next statement
-    def synchronize(self):
+    def synchronize(self, in_block = False):
         while not self.at_the_end():
-            #semicolon marks the end of a statement
-            if self.peek_current().token_type == "SEMICOLON":
+            token_type = self.peek_current().token_type
+            if token_type == "SEMICOLON":
                 self.move_up()
                 return
-
-            #print marks the beginning of a new statement
-            if self.peek_current().token_type == "PRINT":
+            if token_type in ("PRINT", "VAR", "LEFT_BRACE"):
+                return
+            #let the block parser consume its own closing brace
+            if in_block and token_type == "RIGHT_BRACE":
                 return
 
-            #otherwise skip the current token
             self.move_up()

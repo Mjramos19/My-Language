@@ -264,27 +264,25 @@ number_pattern = r"\d+(\.\d+)?"
 
 
 
-def run(source):
-    try:
-        #make scanner with source input
-        scanner = Scanner(source)
-        #find all tokens in source input using scanner
-        #tokens = list of tokens
-        tokens = scanner.find_tokens()
-
-        #make parser object with tokens list
-        parser = Parser(tokens)
-        #parse the tokens into statements
-        statements = parser.parse()
-
-        #make interpreter object
+#---start of AI code---
+#needed help updating run function to work with new code
+def run(source, interpreter=None):
+    #start fresh for a file and reuse the interpreter in the shell
+    if interpreter is None:
         interpreter = Interpreter()
-        #interpret statements
-        interpreter.interpret(statements)
 
-    #catches errors and avoids crashing
+    try:
+        #scan, parse, and run the source
+        scanner = Scanner(source)
+        tokens = scanner.find_tokens()
+        parser = Parser(tokens)
+        statements = parser.parse()
+        interpreter.interpret(statements)
     except SyntaxError as e:
         print(f"Syntax Error: {e}")
+    except RuntimeError as e:
+        print(f"Runtime Error: {e}")
+#---end of AI code---
 
 
 def run_file(filename):
@@ -293,14 +291,18 @@ def run_file(filename):
 
     run(source)
 
+
+#---start of AI code---
 def run_the_repl():
     print("----CHUD Interactive Shell----")
+    interpreter = Interpreter()
     try:
         while True:
             source = input("> ")
-            run(source)
-    except KeyboardInterrupt:
+            run(source, interpreter)
+    except (EOFError, KeyboardInterrupt):
         print()
+#---end of AI code---
 
 def main():
     if len(sys.argv) > 2:

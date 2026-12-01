@@ -33,3 +33,28 @@ class ExpressionStmt:
 class PrintStmt:
     def __init__(self, expression):
         self.expression = expression
+
+#stores the name of a variable being read
+class Variable:
+    def __init__(self, name):
+        self.name = name
+
+
+#stores a variable name and its new value expression
+class Assign:
+    def __init__(self, name, value):
+        self.name = name
+        self.value = value
+
+
+#stores a variable declaration and its initializer
+class VarStmt:
+    def __init__(self, name, initializer):
+        self.name = name
+        self.initializer = initializer
+
+
+#stores the statements inside a block
+class BlockStmt:
+    def __init__(self, statements):
+        self.statements = statements

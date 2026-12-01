@@ -1,0 +1,4 @@
+// --- start AI code ---
+{ var local = 1; }
+print local;
+// --- end AI code ---
