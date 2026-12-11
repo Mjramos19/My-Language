@@ -1,0 +1,1 @@
+if (true) if (false) print "wrong"; else print "inner";

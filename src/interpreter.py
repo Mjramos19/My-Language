@@ -1,5 +1,10 @@
 from ast_nodes import *
 
+#signals the nearest loop to stop
+class BreakSignal(Exception):
+    pass
+
+
 class Environment:
     def __init__(self, parent = None):
         self.values = {}
@@ -52,7 +57,19 @@ class Interpreter:
                 return -right
             elif expr.operator == "!":
                 return not self.is_truthy(right)
+            
+        #only evaluate the right side when needed
+        elif isinstance(expr, Logical):
+            left = self.evaluate(expr.left)
 
+            if expr.operator == "or" and self.is_truthy(left):
+                return left
+
+            if expr.operator == "and" and not self.is_truthy(left):
+                return left
+
+            return self.evaluate(expr.right)
+        
         #eval binary expressions
         elif isinstance(expr, Binary):
             left = self.evaluate(expr.left)
@@ -128,6 +145,28 @@ class Interpreter:
 
             self.environment.values[name.lexeme] = self.evaluate(statement.initializer)
 
+        #---start of AI code---
+        #used AI to help debug this portion of code
+        #execute the correct branch based on the condition
+        elif isinstance(statement, IfStmt):
+            if self.is_truthy(self.evaluate(statement.condition)):
+                self.execute(statement.then_branch)
+            elif statement.else_branch is not None:
+                self.execute(statement.else_branch)
+
+        #repeat until the condition is false or break is reached
+        elif isinstance(statement, WhileStmt):
+            try:
+                while self.is_truthy(self.evaluate(statement.condition)):
+                    self.execute(statement.body)
+            except BreakSignal:
+                pass
+
+        #signal the nearest loop to stop
+        elif isinstance(statement, BreakStmt):
+            raise BreakSignal()
+        #---end of AI code---
+        
         #block statement
         elif isinstance(statement, BlockStmt):
             #give the block its own scope and restore the old one on exit

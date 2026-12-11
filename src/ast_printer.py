@@ -37,3 +37,36 @@ class ASTPrinter:
         #Assign
         elif isinstance(exp, Assign):
             return f"(= {exp.name.lexeme} {self.print(exp.value)})"
+
+        #format if statements
+        elif isinstance(exp, IfStmt):
+            result = f"(if {self.print(exp.condition)} {self.print(exp.then_branch)}"
+
+            if exp.else_branch is not None:
+                result += f" {self.print(exp.else_branch)}"
+
+            return result + ")"
+
+        #format while statements
+        elif isinstance(exp, WhileStmt):
+            return f"(while {self.print(exp.condition)} {self.print(exp.body)})"
+
+        #format break statements
+        elif isinstance(exp, BreakStmt):
+            return "(break)"
+
+        #format blocks
+        elif isinstance(exp, BlockStmt):
+            return "(block " + " ".join(self.print(s) for s in exp.statements) + ")"
+
+        #format print statements
+        elif isinstance(exp, PrintStmt):
+            return f"(print {self.print(exp.expression)})"
+
+        #format expression statements
+        elif isinstance(exp, ExpressionStmt):
+            return self.print(exp.expression)
+
+        #format variable declarations
+        elif isinstance(exp, VarStmt):
+            return f"(var {exp.name.lexeme} {self.print(exp.initializer)})"

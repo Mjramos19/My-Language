@@ -58,3 +58,28 @@ class VarStmt:
 class BlockStmt:
     def __init__(self, statements):
         self.statements = statements
+
+
+#stores a condition and its two possible branches
+class IfStmt:
+    def __init__(self, condition, then_branch, else_branch):
+        self.condition = condition
+        self.then_branch = then_branch
+        self.else_branch = else_branch
+
+
+#stores a loop condition and body
+class WhileStmt:
+    def __init__(self, condition, body):
+        self.condition = condition
+        self.body = body
+
+
+#reuses Binary to store logical expressions
+class Logical(Binary):
+    pass
+
+
+#represents a break statement
+class BreakStmt:
+    pass

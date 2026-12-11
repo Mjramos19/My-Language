@@ -5,7 +5,8 @@ class Parser:
         #list of tokens
         self.tokens = tokens
         self.current = 0
-
+        self.had_error = False
+        self.loop_depth = 0 #tracks how many loops we are inside
 
     #checks whether or not the current token is the end of file token
     def at_the_end(self):
@@ -52,6 +53,7 @@ class Parser:
             try:
                 statements.append(self.statement())
             except SyntaxError as e:
+                self.had_error = True
                 print(f"Syntax Error: {e}")
                 self.synchronize()
 
@@ -61,9 +63,10 @@ class Parser:
     def expression(self):
         return self.assignment()
 
+
     #assignment comes after the operators on either side
     def assignment(self):
-        expr = self.equality()
+        expr = self.logical_or()
         if not self.find_match("EQUAL"):
             return expr
 
@@ -74,8 +77,30 @@ class Parser:
         #parses the right side recursively
         return Assign(expr.name, self.assignment())
 
+
+    #parses or expressions
+    #lower precedence than and
+    def logical_or(self):
+        expr = self.logical_and()
+
+        while self.find_match("OR"):
+            expr = Logical(expr, "or", self.logical_and())
+
+        return expr
+
+
+    #parses and expressions
+    #higher precedence than or
+    def logical_and(self):
+        expr = self.equality()
+
+        while self.find_match("AND"):
+            expr = Logical(expr, "and", self.equality())
+
+        return expr
+
     
-    #Parses the equality expressions that use == or != 
+    #parses the equality expressions that use == or != 
     def equality(self):
         #parses left side
         expr = self.comparison()
@@ -187,6 +212,27 @@ class Parser:
     
     #determines which type of statement to parse
     def statement(self):
+        #checks for control flow statements
+        #if statement
+        if self.find_match("IF"):
+            return self.if_statement()
+
+        #while statement
+        if self.find_match("WHILE"):
+            return self.while_statement()
+
+        #for statement
+        if self.find_match("FOR"):
+            return self.for_statement()
+
+        #break is only allowed inside a loop
+        if self.find_match("BREAK"):
+            if self.loop_depth == 0:
+                raise SyntaxError(f"Break outside loop on line {self.tokens[self.current - 1].line}")
+
+            self.require("SEMICOLON", "Expected ';' after break")
+            return BreakStmt()
+        
         #if var, var statement
         if self.find_match("VAR"):
             return self.var_declaration()
@@ -207,7 +253,101 @@ class Parser:
         return self.expression_statement()
 
 
+    # Requires a specific token or raises a syntax error
+    def require(self, token_type, message):
+        if not self.find_match(token_type):
+            raise SyntaxError(f"{message} on line {self.peek_current().line}")
+
+
+    #variable declarations in a body needs braces
+    def control_body(self):
+        if self.check_for_token("VAR"):
+            raise SyntaxError(f"Variable declaration requires braces on line {self.peek_current().line}")
+
+        return self.statement()
+
+
+    #parses an if statement and its optional else
+    def if_statement(self):
+        self.require("LEFT_PAREN", "Expected '(' after if")
+        condition = self.expression()
+        self.require("RIGHT_PAREN", "Expected ')' after if condition")
+
+        then_branch = self.control_body()
+
+        #else belongs to the nearest unmatched if
+        else_branch = self.control_body() if self.find_match("ELSE") else None
+
+        return IfStmt(condition, then_branch, else_branch)
+
+
+    # Tracks loop nesting for break statements
+    def loop_body(self):
+        self.loop_depth += 1
+        try:
+            return self.control_body()
+        finally:
+            self.loop_depth -= 1
+
+
+    #parses a while statement
+    def while_statement(self):
+        self.require("LEFT_PAREN", "Expected '(' after while")
+        condition = self.expression()
+        self.require("RIGHT_PAREN", "Expected ')' after while condition")
+
+        return WhileStmt(condition, self.loop_body())
+
+
+    #------Start AI CODE------
+    #needed help debugging this portion of code
+
+    #parses a for statement and converts it into a while loop
+    def for_statement(self):
+        self.require("LEFT_PAREN", "Expected '(' after for")
+
+        #parse the optional initializer
+        if self.find_match("SEMICOLON"):
+            initializer = None
+        elif self.find_match("VAR"):
+            initializer = self.var_declaration()
+        else:
+            initializer = self.expression_statement()
+
+        #a missing condition defaults to true
+        condition = Literal(True)
+
+        if not self.check_for_token("SEMICOLON"):
+            condition = self.expression()
+
+        self.require("SEMICOLON", "Expected ';' after for condition")
+
+        #parse the optional increment
+        increment = None
+
+        if not self.check_for_token("RIGHT_PAREN"):
+            increment = self.expression()
+
+        self.require("RIGHT_PAREN", "Expected ')' after for clauses")
+
+        body = self.loop_body()
+
+        #add the increment to the end of the loop body
+        if increment is not None:
+            body = BlockStmt([body, ExpressionStmt(increment)])
+
+        #convert the for loop into a while loop
+        body = WhileStmt(condition, body)
+
+        #run the initializer before the loop
+        if initializer is not None:
+            body = BlockStmt([initializer, body])
+
+        return body
+    #---end of AI code---
+
     #---start of AI code---
+    #code was buggy - needed AI help fixing it
     #parses var name, with an optional initializer
     def var_declaration(self):
         if not self.find_match("IDENTIFIER"):
@@ -234,6 +374,7 @@ class Parser:
             try:
                 statements.append(self.statement())
             except SyntaxError as e:
+                self.had_error = True
                 print(f"Syntax Error: {e}")
                 self.synchronize(in_block=True)
 

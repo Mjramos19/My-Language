@@ -3,7 +3,6 @@ from parser import *
 from ast_printer import *
 from interpreter import *
 
-#AI CODE----------------
 keywords = {
     "print" : "PRINT",
     "var" : "VAR",
@@ -12,10 +11,13 @@ keywords = {
     "while" : "WHILE",
     "true" : "TRUE",
     "false" : "FALSE",
-    "nil" : "NIL"
+    "nil" : "NIL",
+    "for" : "FOR",
+    "and" : "AND",
+    "or" : "OR",
+    "break" : "BREAK"
             }
-#-----------------------
-#wasnt sure what keywords i should have so i generated it
+
 
 class Token:
 
@@ -277,7 +279,10 @@ def run(source, interpreter=None):
         tokens = scanner.find_tokens()
         parser = Parser(tokens)
         statements = parser.parse()
-        interpreter.interpret(statements)
+
+        #only execute if there were no syntax errors
+        if not parser.had_error:
+            interpreter.interpret(statements)
     except SyntaxError as e:
         print(f"Syntax Error: {e}")
     except RuntimeError as e:

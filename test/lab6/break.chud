@@ -1,0 +1,4 @@
+for (var i = 0; i < 3; i = i + 1) { while (true) { if (true) break; } print i; }
+while (true) { if (true) { break; } }
+for (;;) { break; }
+print "done";
