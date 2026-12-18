@@ -83,3 +83,23 @@ class Logical(Binary):
 #represents a break statement
 class BreakStmt:
     pass
+
+#stores a function name, parameters, and body
+class FunctionStmt:
+    def __init__(self, name, params, body):
+        self.name = name
+        self.params = params
+        self.body = body
+
+
+#stores the function being called and its arguments
+class Call:
+    def __init__(self, callee, arguments):
+        self.callee = callee
+        self.arguments = arguments
+
+
+#stores the value returned from a function
+class ReturnStmt:
+    def __init__(self, value):
+        self.value = value

@@ -5,6 +5,12 @@ class BreakSignal(Exception):
     pass
 
 
+#carries a return value out of the current function
+class ReturnSignal(Exception):
+    def __init__(self, value):
+        self.value = value
+
+
 class Environment:
     def __init__(self, parent = None):
         self.values = {}
@@ -22,10 +28,44 @@ class Environment:
         raise RuntimeError(f"Undefined variable '{name.lexeme}' on line {name.line}")
 
     
+#stores a declared function and the scope where it was defined
+class ChudFunction:
+    def __init__(self, declaration, closure):
+        self.declaration = declaration
+        self.closure = closure
+
+    def call(self, interpreter, arguments):
+        params = self.declaration.params
+        if len(arguments) != len(params):
+            raise RuntimeError(f"Expected {len(params)} arguments but got {len(arguments)}")
+
+        previous = interpreter.environment
+        interpreter.environment = Environment(self.closure)
+        for param, value in zip(params, arguments):
+            interpreter.environment.values[param.lexeme] = value
+
+        try:
+            interpreter.interpret(self.declaration.body.statements)
+        except ReturnSignal as signal:
+            return signal.value
+        finally:
+            interpreter.environment = previous
+
+        return None
+
+
+#built-in type check (CHUD stores all numbers as floats)
+def is_number(*arguments):
+    if len(arguments) != 1:
+        raise RuntimeError("isNumber expects one argument")
+    return type(arguments[0]) in (int, float)
+
+
 class Interpreter:
 
     def __init__(self):
         self.environment = Environment()
+        self.environment.values["isNumber"] = is_number
 
     #determines what type of expression we are evaluating
     def evaluate(self, expr):
@@ -44,6 +84,18 @@ class Interpreter:
             value = self.evaluate(expr.value)
             scope.values[expr.name.lexeme] = value
             return value
+
+        #evaluate arguments and call the function
+        elif isinstance(expr, Call):
+            callee = self.evaluate(expr.callee)
+            arguments = [self.evaluate(arg) for arg in expr.arguments]
+
+            if isinstance(callee, ChudFunction):
+                return callee.call(self, arguments)
+            if callee is is_number:
+                return is_number(*arguments)
+
+            raise RuntimeError("Can only call functions")
 
         #eval the expression inside parentheses
         elif isinstance(expr, Grouping):
@@ -86,6 +138,9 @@ class Interpreter:
 
             elif expr.operator == "/":
                 return left / right
+
+            elif expr.operator == "%":
+                return left % right
 
             elif expr.operator == ">":
                 return left > right
@@ -144,6 +199,18 @@ class Interpreter:
                 raise RuntimeError(f"Variable '{name.lexeme}' already declared in this scope on line {name.line}")
 
             self.environment.values[name.lexeme] = self.evaluate(statement.initializer)
+
+        #store the function in the current scope
+        elif isinstance(statement, FunctionStmt):
+            name = statement.name
+            if name.lexeme in self.environment.values:
+                raise RuntimeError(f"Name '{name.lexeme}' already declared in this scope on line {name.line}")
+
+            self.environment.values[name.lexeme] = ChudFunction(statement, self.environment)
+
+        #exit the function with its return value
+        elif isinstance(statement, ReturnStmt):
+            raise ReturnSignal(self.evaluate(statement.value))
 
         #---start of AI code---
         #used AI to help debug this portion of code

@@ -1,0 +1,26 @@
+fun isPrime(n) {
+    if (!isNumber(n) or n <= 0 or n % 1 != 0) {
+        return "Error: input must be a positive integer";
+    }
+    if (n == 1) {
+        return false;
+    }
+    var i = 2;
+    while (i * i <= n) {
+        if (n % i == 0) {
+            return false;
+        }
+        i = i + 1;
+    }
+    return true;
+}
+
+//Required presentation inputs:
+print isPrime(2);
+print isPrime(1021);
+print isPrime(1023);
+print isPrime(9);
+print isPrime(3.14);
+print isPrime(0);
+print isPrime(-3);
+print isPrime("42");

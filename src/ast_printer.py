@@ -70,3 +70,17 @@ class ASTPrinter:
         #format variable declarations
         elif isinstance(exp, VarStmt):
             return f"(var {exp.name.lexeme} {self.print(exp.initializer)})"
+
+        #format function declarations
+        elif isinstance(exp, FunctionStmt):
+            params = " ".join(p.lexeme for p in exp.params)
+            return f"(fun {exp.name.lexeme} ({params}) {self.print(exp.body)})"
+
+        #format function calls
+        elif isinstance(exp, Call):
+            args = " ".join(self.print(a) for a in exp.arguments)
+            return f"(call {self.print(exp.callee)} {args})"
+
+        #format return statements
+        elif isinstance(exp, ReturnStmt):
+            return f"(return {self.print(exp.value)})"

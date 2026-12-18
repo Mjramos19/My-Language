@@ -15,7 +15,9 @@ keywords = {
     "for" : "FOR",
     "and" : "AND",
     "or" : "OR",
-    "break" : "BREAK"
+    "break" : "BREAK",
+    "fun" : "FUN",
+    "return" : "RETURN"
             }
 
 
@@ -125,6 +127,8 @@ class Scanner:
             self.add_token("MINUS")
         elif char == "*":
             self.add_token("STAR")
+        elif char == "%":
+            self.add_token("PERCENT")
         elif char == ";":
             self.add_token("SEMICOLON")
         elif char == ",":
@@ -268,7 +272,7 @@ number_pattern = r"\d+(\.\d+)?"
 
 #---start of AI code---
 #needed help updating run function to work with new code
-def run(source, interpreter=None):
+def run(source, interpreter=None, debug=False):
     #start fresh for a file and reuse the interpreter in the shell
     if interpreter is None:
         interpreter = Interpreter()
@@ -277,30 +281,42 @@ def run(source, interpreter=None):
         #scan, parse, and run the source
         scanner = Scanner(source)
         tokens = scanner.find_tokens()
+        if debug:
+            print("TOKENS:")
+            for token in tokens:
+                print(token)
+
         parser = Parser(tokens)
         statements = parser.parse()
 
         #only execute if there were no syntax errors
         if not parser.had_error:
+            if debug:
+                print("\nAST:")
+                printer = ASTPrinter()
+                for statement in statements:
+                    print(printer.print(statement))
+                print("\nOUTPUT:")
             interpreter.interpret(statements)
     except SyntaxError as e:
         print(f"Syntax Error: {e}")
-    except RuntimeError as e:
+    except (RuntimeError, TypeError, ZeroDivisionError) as e:
         print(f"Runtime Error: {e}")
 #---end of AI code---
 
 
-def run_file(filename):
+def run_file(filename, interpreter=None, debug=False):
     with open(filename, 'r') as f:
         source = f.read()
 
-    run(source)
+    run(source, interpreter, debug)
 
 
 #---start of AI code---
-def run_the_repl():
+def run_the_repl(interpreter=None):
     print("----CHUD Interactive Shell----")
-    interpreter = Interpreter()
+    if interpreter is None:
+        interpreter = Interpreter()
     try:
         while True:
             source = input("> ")
@@ -310,12 +326,19 @@ def run_the_repl():
 #---end of AI code---
 
 def main():
-    if len(sys.argv) > 2:
-        print("Correct Usage: python src/chud.py [script]")
-    elif len(sys.argv) == 2:
-        run_file(sys.argv[1])
-    else:
+    args = sys.argv[1:]
+    if not args:
         run_the_repl()
+    elif len(args) == 1:
+        run_file(args[0])
+    elif len(args) == 2 and args[1] == "--debug":
+        run_file(args[0], debug=True)
+    elif len(args) == 2 and args[1] == "--repl":
+        interpreter = Interpreter()
+        run_file(args[0], interpreter)
+        run_the_repl(interpreter)
+    else:
+        print("Correct Usage: python src/chud.py [script] [--debug or --repl]")
 
 if __name__ == "__main__":
     main()

@@ -7,6 +7,7 @@ class Parser:
         self.current = 0
         self.had_error = False
         self.loop_depth = 0 #tracks how many loops we are inside
+        self.function_depth = 0
 
     #checks whether or not the current token is the end of file token
     def at_the_end(self):
@@ -151,7 +152,7 @@ class Parser:
         expr = self.unary()
 
         #checks if next token is * or /
-        while self.find_match("STAR", "SLASH"):
+        while self.find_match("STAR", "SLASH", "PERCENT"):
             operator = self.tokens[self.current - 1].lexeme
             right = self.unary()
             #make node with expr, operator, right side
@@ -170,7 +171,24 @@ class Parser:
             #has to call itself to handle multiple operatorss
             return Unary(operator, right)
 
-        return self.primary()
+        return self.call()
+
+
+    #parses function calls after a variable or other expression
+    def call(self):
+        expr = self.primary()
+
+        while self.find_match("LEFT_PAREN"):
+            arguments = []
+            if not self.check_for_token("RIGHT_PAREN"):
+                arguments.append(self.expression())
+                while self.find_match("COMMA"):
+                    arguments.append(self.expression())
+
+            self.require("RIGHT_PAREN", "Expected ')' after arguments")
+            expr = Call(expr, arguments)
+
+        return expr
 
 
     #parses numbers, strings, booleans, and grouped expressions
@@ -212,6 +230,12 @@ class Parser:
     
     #determines which type of statement to parse
     def statement(self):
+        if self.find_match("FUN"):
+            return self.function_declaration()
+
+        if self.find_match("RETURN"):
+            return self.return_statement()
+
         #checks for control flow statements
         #if statement
         if self.find_match("IF"):
@@ -253,6 +277,52 @@ class Parser:
         return self.expression_statement()
 
 
+    #parses a function name, its parameters, and its body
+    def function_declaration(self):
+        self.require("IDENTIFIER", "Expected function name")
+        name = self.tokens[self.current - 1]
+        self.require("LEFT_PAREN", "Expected '(' after function name")
+
+        params = []
+        if not self.check_for_token("RIGHT_PAREN"):
+            while True:
+                self.require("IDENTIFIER", "Expected parameter name")
+                param = self.tokens[self.current - 1]
+                if any(p.lexeme == param.lexeme for p in params):
+                    raise SyntaxError(f"Duplicate parameter on line {param.line}")
+                params.append(param)
+                if not self.find_match("COMMA"):
+                    break
+
+        self.require("RIGHT_PAREN", "Expected ')' after parameters")
+        self.require("LEFT_BRACE", "Expected '{' before function body")
+        opening = self.tokens[self.current - 1]
+
+        #a break inside a function cannot exit an outer loop
+        previous_loop_depth = self.loop_depth
+        self.loop_depth = 0
+        self.function_depth += 1
+        try:
+            body = self.block(opening)
+        finally:
+            self.function_depth -= 1
+            self.loop_depth = previous_loop_depth
+
+        return FunctionStmt(name, params, body)
+
+
+    #return is only allowed inside a function
+    def return_statement(self):
+        if self.function_depth == 0:
+            raise SyntaxError(f"Return outside function on line {self.tokens[self.current - 1].line}")
+
+        value = Literal(None)
+        if not self.check_for_token("SEMICOLON"):
+            value = self.expression()
+        self.require("SEMICOLON", "Expected ';' after return")
+        return ReturnStmt(value)
+
+
     # Requires a specific token or raises a syntax error
     def require(self, token_type, message):
         if not self.find_match(token_type):
@@ -261,8 +331,8 @@ class Parser:
 
     #variable declarations in a body needs braces
     def control_body(self):
-        if self.check_for_token("VAR"):
-            raise SyntaxError(f"Variable declaration requires braces on line {self.peek_current().line}")
+        if self.check_for_token("VAR") or self.check_for_token("FUN"):
+            raise SyntaxError(f"Declaration requires braces on line {self.peek_current().line}")
 
         return self.statement()
 
